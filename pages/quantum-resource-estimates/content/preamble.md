@@ -39,6 +39,9 @@
 - [Lee et al., 2020, Even more efficient quantum computations of chemistry through tensor hypercontraction](https://arxiv.org/pdf/2011.03494)
 - [von Burg et al., 2020, Quantum computing enhanced computational catalysis](https://arxiv.org/pdf/2007.14460)
 - [Reiher et al., 2016, Elucidating Reaction Mechanisms on Quantum Computers](https://arxiv.org/pdf/1605.03590)
+- [Goings et al., 2022, Reliably assessing the electronic structure of cytochrome P450 on today's classical computers and tomorrow's quantum computers](https://arxiv.org/pdf/2202.01244)
+- [Rocca et al., 2024, Reducing the runtime of fault-tolerant quantum simulations in chemistry through symmetry-compressed double factorization](https://arxiv.org/pdf/2403.03502)
+- [Beverland et al., 2022, Assessing requirements to scale to practical quantum advantage](https://arxiv.org/pdf/2211.07629)
 
 ## 主表
 
