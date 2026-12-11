@@ -42,6 +42,13 @@
 - [Goings et al., 2022, Reliably assessing the electronic structure of cytochrome P450 on today's classical computers and tomorrow's quantum computers](https://arxiv.org/pdf/2202.01244)
 - [Rocca et al., 2024, Reducing the runtime of fault-tolerant quantum simulations in chemistry through symmetry-compressed double factorization](https://arxiv.org/pdf/2403.03502)
 - [Beverland et al., 2022, Assessing requirements to scale to practical quantum advantage](https://arxiv.org/pdf/2211.07629)
+- [Zink and Vignoli, 2026, Hardware-Aware Scheduling and Resource Estimates with qLDPC Codes on Neutral-Atom Arrays](https://arxiv.org/pdf/2612.07454v1)
+- [Suresh, 2026, Mesh-Independent Preconditioning of Quantum Linear Solvers for the Periodic Two-Phase Poisson Problem](https://arxiv.org/pdf/2610.41690v3)
+- [Syamlal et al., 2026, A Variational Lattice Boltzmann Approach to Quantum Computational Fluid Dynamics: Platform, Error Budget, and Verification](https://arxiv.org/pdf/2612.02030v1)
+- [Blunt et al., 2022, A perspective on the current state-of-the-art of quantum computing for drug discovery applications](https://arxiv.org/pdf/2206.00551v2)
+- [Erickson et al., 2026, Quantum computing at the MegaQuOp scale: lattice surgery resource estimates for a condensed matter application](https://arxiv.org/pdf/2611.41716v1)
+- [Sharma and Lau, 2026, Reducing the arithmetic cost of quantum derivative pricing with language-model circuit design](https://arxiv.org/pdf/2611.04431v2)
+- [He et al., 2026, Regularized Warm-Started Quantum Approximate Optimization and Conditions for Surpassing Classical Solvers on the Max-Cut Problem](https://arxiv.org/pdf/2603.10191v1)
 
 ## 主表
 
