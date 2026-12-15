@@ -757,6 +757,8 @@ def classical_runtime_for_row(row_map: dict[str, str]) -> tuple[float | None, st
             strip_markdown_links(row_map.get("古典計算仮定", "")) or "論文または元データに記載された古典計算時間",
             None,
         )
+    if row_map.get("古典/量子時間比", "NA") != "NA":
+        return None, "reported-ratio", strip_markdown_links(row_map["古典計算仮定"]), None
     bits = rsa_bit_length(row_map)
     if bits is None:
         return None, "", "", None
@@ -987,21 +989,79 @@ def speedup_graph_points(header: list[str], rows: list[list[str]]) -> list[dict[
     return points
 
 
-WILLOW_NOTE = """<h3 id="willow">Willow の65量子ビット実験</h3>
-      <p>同じ実験に対し、古典計算法ごとに点を分けました。<a href="https://arxiv.org/pdf/2506.10191#page=5">Googleの約13,000倍</a>は、Frontierでのテンソルネットワーク縮約の推定時間と比較した値です。</p>
-      <p>古典近似法<a href="https://arxiv.org/abs/2612.17309">CCS</a>では、<a href="https://arxiv.org/pdf/2612.17283v1#page=5">コア幅30の条件</a>で1回路あたり中央値1,912.2秒、Willowの測定は7,560秒です。50回路間の信号の変動は測定値とよく一致しました（SNR 2.03）。理想値に対する両者の精度は未確認です。</p>"""
-WILLOW_NOTE_EN = """<h3 id="willow">The 65-qubit Willow experiment</h3>
-      <p>Each point compares the same experiment with a different classical calculation. <a href="https://arxiv.org/pdf/2506.10191#page=5">Google’s reported 13,000× speedup</a> uses the estimated time for tensor network contraction on Frontier.</p>
-      <p>The approximate classical method <a href="https://arxiv.org/abs/2612.17309">CCS</a> took a median of 1,912.2 seconds per circuit <a href="https://arxiv.org/pdf/2612.17283v1#page=5">with a 30-qubit core</a>. Willow took 7,560 seconds per circuit. CCS reproduced the measured fluctuations across 50 circuits (SNR 2.03). The accuracy of each method relative to ideal values remains unknown.</p>"""
+def comparison_config(base: Path) -> dict:
+    return json.loads((base / "data" / "runtime_comparisons.json").read_text(encoding="utf-8"))
+
+
+def reviewed_points(base: Path, header: list[str], rows: list[list[str]]) -> list[dict]:
+    config = comparison_config(base)
+    # Match by unique scenario, never by row position, qubit count or processor alone.
+    points = [p for p in speedup_graph_points(header, rows)
+              if p["estimateType"] not in config["excludeFromRatios"]]
+    for order, pair in enumerate(config["pairs"]):
+        ends = []
+        for role in ("original", "updated"):
+            matches = [p for p in points if p["estimateType"] == pair[role]]
+            if len(matches) != 1 or "review" in matches[0]:
+                raise ValueError(f"Missing or ambiguous comparison: {pair['id']} {role}")
+            point = matches[0]
+            source = first_markdown_link(rows[point["rowIndex"] - 1][header.index("古典計算根拠")])
+            if not source:
+                raise ValueError(f"Missing comparison source: {pair['id']} {role}")
+            point.update(review=pair["id"], role=role, comparisonSource=source)
+            ends.append(point)
+        old, new = ends
+        for field in ("problem", "device", "physicalQubits", "physicalErrorRate",
+                      "physicalGateTimeSeconds", "physicalMeasurementTimeSeconds"):
+            if old[field] != new[field]:
+                raise ValueError(f"Inconsistent {field} for {pair['id']}")
+        summary = {k: v for k, v in pair.items() if k not in ("original", "updated")}
+        old["comparison"] = dict(summary, order=order)
+    return points
+
+
+REVIEW_NOTES = """<section id="comparisons">
+        <h2>古典計算による再評価</h2>
+        <p>破線の点は当初の報告、矢印の先は後続の比較です。時間比が1を下回ると古典側が短くなります。精度や計時条件の違いは各項目に記載しています。</p>
+        <div data-reviews></div>
+        <details><summary>時間比を直接比較できない例</summary>
+          <p>祖沖之2.0と2.1の実験は1,900万件と7,000万件。100万件を対象とした<a href="https://arxiv.org/pdf/2304.11119v2#page=5">2023年の試算</a>と<a href="https://arxiv.org/pdf/2609.28657v3#page=8">2026年の試算</a>は別に収録し、元の点は維持しました。</p>
+          <p>GoogleのXY実験は35量子ビットの動作時間と69量子ビットの試算で規模が異なるため、比を非表示にしました。<a href="https://arxiv.org/pdf/2612.04039v1#page=9">65量子ビットの相関の再現</a>は別の課題です。Sycamoreの<a href="https://arxiv.org/pdf/2406.18889v1#page=1">相関のあるサンプル</a>も比較から除外しました。</p>
+          <a href="data/resource_estimates.tsv">全条件のTSV</a>
+        </details>
+      </section>"""
+REVIEW_NOTES_EN = """<section id="comparisons">
+        <h2>Revised classical comparisons</h2>
+        <p>Dashed markers show original reports. Arrows point to later comparisons. Below 1 the classical time is shorter. Check each entry for differences in accuracy and timing.</p>
+        <div data-reviews></div>
+        <details><summary>Cases without a direct comparison</summary>
+          <p>Zuchongzhi 2.0 and 2.1 used 19 and 70 million samples. The <a href="https://arxiv.org/pdf/2304.11119v2#page=5">2023</a> and <a href="https://arxiv.org/pdf/2609.28657v3#page=8">2026 estimates</a> for 1 million are separate records. We kept the original points.</p>
+          <p>Google’s XY timing for 35 qubits and estimate for 69 qubits cannot form a comparable ratio. <a href="https://arxiv.org/pdf/2612.04039v1#page=9">Correlators on 65 qubits</a> address a different task. We also excluded the <a href="https://arxiv.org/pdf/2406.18889v1#page=1">correlated Sycamore samples</a>.</p>
+          <a href="data/resource_estimates.tsv">All scenarios (TSV)</a>
+        </details>
+      </section>"""
 
 
 def build_speedup_graph_html(base: Path, header: list[str], rows: list[list[str]]) -> str:
-    points_json = json.dumps(speedup_graph_points(header, rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    points_json = json.dumps(reviewed_points(base, header, rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     refs_json = json.dumps(speedup_reference_values(), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     css = """
 html{box-sizing:border-box;overflow-x:hidden}*,*:before,*:after{box-sizing:inherit}body{margin:0;overflow-x:hidden;background:#f7f7f5;color:#17202f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}.page{min-height:100vh;width:100%;max-width:100vw;overflow-x:hidden;padding:22px clamp(14px,2.4vw,34px)}.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:0 0 14px;width:100%;min-width:0}.title{margin:0;font-size:24px;letter-spacing:0}.subtitle{margin:4px 0 0;color:#667085;font-size:13px;overflow-wrap:anywhere}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:100%}.action,.check{border:1px solid #cfd6e2;border-radius:8px;background:#fff;color:#344054;font:inherit;font-size:13px}.action{padding:8px 10px;cursor:pointer}.action:hover{border-color:#98a2b3;background:#f8fafc}.check{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;white-space:nowrap}.check input{margin:0}.marker{display:inline-block;width:11px;height:11px;flex:0 0 auto}.marker.chemistry{background:#b6423a;border-radius:2px}.marker.crypto{background:#2454a6;border-radius:50%}.marker.other{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid #d39b18}.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:14px;align-items:start;width:100%;min-width:0}.chart-stack{display:grid;gap:14px;min-width:0}.chart-card,.side{max-width:100%;background:#fff;border:1px solid #d6d6d6;border-radius:8px}.chart-card{min-width:0;overflow:hidden}.chart-heading{margin:14px 16px 0;font-size:15px}.chart-note{margin:4px 16px 0;color:#667085;font-size:12px}.chart-wrap{position:relative;height:calc(100vh - 198px);min-height:520px}.chart{display:block;width:100%;height:100%;touch-action:none}.plot-bg{fill:#fff}.axis-label{fill:#111827;font-size:14px;font-weight:700}.tick text{fill:#374151;font-size:12px}.tick line{stroke:#e7e7e7;stroke-width:1}.runtime-guide line{stroke:#5f6b7a;stroke-width:1.15;stroke-dasharray:4 5;opacity:.72}.runtime-guide text{fill:#344054;font-size:12px;font-weight:650;paint-order:stroke;stroke:#fff;stroke-width:3px}.domain{stroke:#111827;stroke-width:1.35}.point{cursor:pointer;stroke:#fff;stroke-width:1.5;opacity:.9}.point.is-experiment{stroke:#111827;stroke-width:3;opacity:1}.point.is-hovered,.point.is-pinned{stroke:#111827;stroke-width:2.5;opacity:1}.ratio-one{stroke:#7a8699;stroke-width:1.2;stroke-dasharray:5 5}.ratio-one-label{fill:#667085;font-size:12px}.side{padding:14px;min-height:360px}.side h2{margin:0 0 8px;font-size:16px}.side h3{margin:16px 0 6px;font-size:14px}.side p{margin:8px 0;color:#475467;font-size:13px}.side ul{margin:8px 0 0;padding-left:18px;color:#475467;font-size:13px}.side li{margin:6px 0}.side a{color:#184e77;text-decoration-thickness:1px;text-underline-offset:2px}.formula{display:block;overflow:auto;background:#f8fafc;border:1px solid #e4e7ec;border-radius:6px;padding:8px;font-size:12px;color:#344054;white-space:nowrap}.ref-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}.ref-table th,.ref-table td{border-bottom:1px solid #e4e7ec;padding:5px 4px;text-align:right}.ref-table th:first-child,.ref-table td:first-child{text-align:left}.tooltip{position:fixed;z-index:20;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;display:none;background:#fff;border:1px solid #aeb8c8;border-radius:8px;box-shadow:0 18px 48px rgba(20,31,50,.24);padding:12px;pointer-events:auto}.tooltip.is-open{display:block}.tooltip.is-pinned{border-color:#2454a6}.tip-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 6px}.tip-title{font-weight:700;margin:0;min-width:0}.tip-title a{color:#2454a6;text-decoration-thickness:1px;text-underline-offset:2px}.tip-close{flex:0 0 auto;width:26px;height:26px;border:1px solid #cfd6e2;border-radius:50%;background:#fff;color:#344054;font-size:18px;line-height:20px;cursor:pointer}.tip-close:hover{background:#f8fafc;border-color:#98a2b3}.tip-grid{display:grid;grid-template-columns:140px 1fr;gap:4px 8px;font-size:12px}.tip-grid dt{color:#667085}.tip-grid dd{margin:0;color:#17202f;overflow-wrap:anywhere}.tip-note{margin:8px 0 0;color:#475467;font-size:12px;white-space:normal;overflow-wrap:anywhere}.empty{display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:#667085;font-size:14px}.empty.is-open{display:flex}.footer-note{max-width:1120px;margin:14px 0 0;color:#667085;font-size:12px}@media(max-width:1240px){.topbar{align-items:flex-start;flex-direction:column}.topbar>div{min-width:0;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.side{max-width:none}.page{overflow-x:hidden}}@media(max-width:720px){.page{padding:16px 10px}.chart-card,.side{border-radius:6px}.chart-heading{margin:12px 12px 0}.chart-note{margin:4px 12px 0}.chart-wrap{height:62vh;min-height:430px}.title{font-size:21px}.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;align-items:stretch}.action,.check{justify-content:center;min-width:0;font-size:12px;white-space:normal}.check{justify-content:flex-start}.side{min-width:0}.axis-label{font-size:13px}.tick text{font-size:11px}.tip-grid{grid-template-columns:118px 1fr}}
 """
-    css += "\n.point.is-experiment{stroke:#111827;stroke-width:3;opacity:1}\n"
+    css += """
+.point.is-original{fill:white;stroke:#567487;stroke-width:2.2;stroke-dasharray:3 2;opacity:.65}.point.is-original:hover,.point.is-original.is-pinned{opacity:1;stroke:#2454a6}
+.comparison-chart{display:block;width:100%;height:336px}.comparison-panel{padding-bottom:5px}
+#comparisons{border-bottom:1px solid #d6dce4;padding-bottom:16px;margin-bottom:18px}
+#comparisons details{font-size:13px;margin:10px 0}
+#comparisons summary{cursor:pointer;font-weight:600}
+.review{border-top:1px solid #e4e7ec;padding:10px 0;scroll-margin-top:12px}
+.review h3{margin:0;font-size:14px}.review p{margin:5px 0;font-size:12px}
+.review-ratio{display:flex;gap:9px;align-items:center;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.review-ratio a:first-child{color:#667085;text-decoration-style:dashed}
+.review-links{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:12px}
+.review a{overflow-wrap:anywhere}.tip-review{font-size:13px;padding:8px;background:#f0f6fa;margin:0 0 8px;border-radius:5px}
+.tip-review a{color:#184e77}.action[href]{text-decoration:none}
+"""
     script = f"""
 <script>
 const DATA = {points_json};
@@ -1057,7 +1117,7 @@ function ticks(lo, hi) {{
   return out;
 }}
 function pointClass(d) {{
-  return "point" + (d.isExperiment ? " is-experiment" : "") + (d.isSubroutineOnly ? " is-subroutine" : "");
+  return "point" + (d.role === "original" ? " is-original" : "") + (d.isExperiment ? " is-experiment" : "") + (d.isSubroutineOnly ? " is-subroutine" : "");
 }}
 function categoryShape(d, x, y, r) {{
   const cls = pointClass(d);
@@ -1067,6 +1127,7 @@ function categoryShape(d, x, y, r) {{
   return `<path class="${{cls}}" d="M ${{x}} ${{y-r}} L ${{x+r}} ${{y+r}} L ${{x-r}} ${{y+r}} Z"></path>`;
 }}
 function legendShape(kind, x, y, color) {{
+  if (kind === "review") return `<g transform="translate(${{x}} ${{y}})"><circle r="5.5" stroke="#567487" stroke-width="1.8" stroke-dasharray="3 2" opacity=".65" fill="white"/><path d="M 0 -3 V 1 M -2 -1 L 0 2 L 2 -1" stroke="#197477" stroke-width="1.5" fill="none"/></g>`;
   if (kind === "crypto") return `<circle cx="${{x}}" cy="${{y}}" r="5.5" fill="${{color}}" stroke="${{color}}" stroke-width="1.4"></circle>`;
   if (kind === "chemistry") return `<rect x="${{x-5.5}}" y="${{y-5.5}}" width="11" height="11" rx="2" fill="${{color}}" stroke="${{color}}" stroke-width="1.4"></rect>`;
   if (kind === "subroutine") return `<path d="M ${{x}} ${{y-6.5}} L ${{x+6.5}} ${{y}} L ${{x}} ${{y+6.5}} L ${{x-6.5}} ${{y}} Z" fill="#fff" stroke="${{color}}" stroke-width="2.2"></path>`;
@@ -1081,9 +1142,10 @@ function renderSvgLegend(x, y, isNarrow, data) {{
   ].filter(([kind]) => state.categories.has(kind) && data.some(d => d.category === kind));
   if (data.some(d => d.isSubroutineOnly)) entries.push(["subroutine", "サブルーチンのみ", "#475467"]);
   if (data.some(d => d.isExperiment)) entries.push(["experiment", "実験実現あり", "#111827"]);
+  if (data.some(d => d.review)) entries.push(["review", "当初の報告 → 後続の比較", "#197477"]);
   if (!entries.length) return "";
   const rowH = 18;
-  const width = isNarrow ? 204 : 268;
+  const width = isNarrow ? 213 : 268;
   const height = 14 + entries.length * rowH;
   let html = `<g class="svg-legend" pointer-events="none"><rect class="svg-legend-bg" x="${{x}}" y="${{y}}" width="${{width}}" height="${{height}}" rx="6" fill="#fff" fill-opacity=".94" stroke="#d0d5dd" stroke-width="1"></rect>`;
   entries.forEach((entry, i) => {{
@@ -1094,9 +1156,62 @@ function renderSvgLegend(x, y, isNarrow, data) {{
   }});
   return html + `</g>`;
 }}
-function visibleData() {{
+const lang = document.documentElement.lang === "en" ? "en" : "ja";
+const comparisons = DATA.filter(d => d.role === "original").map(original => ({{
+  original, updated: DATA.find(d => d.review === original.review && d.role === "updated"),
+  ...original.comparison
+}})).sort((a,b) => a.order-b.order);
+const reviewOnly = document.querySelector("[data-review-only]");
+function ratioLinks(c) {{
+  return '<span class="review-ratio">' + [c.original, c.updated].map(d =>
+    '<a target="_blank" rel="noopener" href="' + esc(d.comparisonSource) + '">' +
+    fmt(d.classicalQuantumRuntimeRatio) + '×</a>').join(' → ') + '</span>';
+}}
+function reviewSummary(d) {{
+  const c = comparisons.find(c => c.id === d.review);
+  if (!c) return "";
+  const role = d.role === "original" ? (lang === "ja" ? "当初" : "Original") : (lang === "ja" ? "再評価" : "Updated");
+  return '<div class="tip-review"><b>' + esc(c.title) + ' · ' + role + '</b>' +
+    ratioLinks(c) + esc(c[lang]) + '</div>';
+}}
+function renderReviews() {{
+  document.querySelector("[data-reviews]").innerHTML = comparisons.map(c => {{
+    const links = (c.links || []).map(l => '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l[lang]) + '</a>').join("");
+    return '<article class="review" id="' + esc(c.id) + '"><h3>' + esc(c.title) + '</h3>' +
+      ratioLinks(c) + '<p>' + esc(c[lang]) + '</p><div class="review-links">' + links + '</div></article>';
+  }}).join("");
+}}
+function comparisonMarks(data, xFor, sy, overview = false) {{
+  let arrows = "", marks = "";
+  for (const {{original, updated}} of comparisons) {{
+    if (!data.includes(original) || !data.includes(updated)) continue;
+    const x = xFor(original), y0 = sy(original.classicalQuantumRuntimeRatio), y1 = sy(updated.classicalQuantumRuntimeRatio);
+    const sign = Math.sign(y1-y0);
+    if (!sign) continue;
+    const short = Math.abs(y1-y0) < (overview ? 30 : 44);
+    const bend = overview ? 26 : 38;
+    // Route short changes around the markers so the arrowhead stays visible.
+    const tip = short ? x+10 : x, end = short ? y1 : y1-10*sign;
+    const line = short ? 'M '+(x+9)+' '+y0+' C '+(x+bend)+' '+y0+' '+(x+bend)+' '+end+' '+tip+' '+end
+                       : 'M '+x+' '+(y0+9*sign)+' V '+end;
+    const angle = short ? 90 : sign === 1 ? 0 : 180;
+    arrows += '<g class="comparison-arrow" pointer-events="none"><path d="'+line+'" stroke="white" stroke-width="4" fill="none"/>' +
+      '<path d="'+line+'" stroke="#197477" stroke-width="1.9" fill="none"/>' +
+      '<path transform="translate('+tip+' '+end+') rotate('+angle+')" d="M0 0 L-4.5 -9 L4.5 -9 Z" fill="#197477"/></g>';
+  }}
+  for (const d of [...data].sort((a,b) => Number(!!a.review) - Number(!!b.review))) {{
+    const x = xFor(d), y = sy(d.classicalQuantumRuntimeRatio);
+    const label = (d.comparison?.title || d.estimateType) + " " + fmt(d.classicalQuantumRuntimeRatio) + "×";
+    const shape = categoryShape(d,x,y,overview ? 6 : d.isExperiment ? 8 : 6.4);
+    marks += '<g data-i="'+DATA.indexOf(d)+'" aria-label="'+esc(label)+'" style="fill:'+(colors[d.category] || colors.other)+'">' +
+      shape + '</g>';
+  }}
+  return arrows + marks;
+}}
+reviewOnly.addEventListener("change", () => {{ closeTip(); renderAll(); }});
+renderReviews();function visibleData() {{
   return DATA.filter(d =>
-    state.categories.has(d.category) &&
+    (!reviewOnly.checked || d.review) && state.categories.has(d.category) &&
     d.physicalQubits > 0 &&
     d.physicalErrorRate > 0 &&
     d.devicePerformance > 0 &&
@@ -1135,7 +1250,7 @@ function render() {{
   const height = Math.max(520, rect.height || 620);
   svg.setAttribute("viewBox", `0 0 ${{width}} ${{height}}`);
   const isNarrow = width <= 520;
-  const margin = {{ left: isNarrow ? 74 : 90, right: isNarrow ? 34 : 34, top: 28, bottom: 76 }};
+  const margin = {{ left: isNarrow ? 62 : 90, right: 34, top: 128, bottom: 76 }};
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
   const data = visibleData();
@@ -1147,10 +1262,12 @@ function render() {{
   const sy = v => margin.top + innerH - (log10(v) - log10(yMin)) / (log10(yMax) - log10(yMin)) * innerH;
   let html = `<rect class="plot-bg" x="0" y="0" width="${{width}}" height="${{height}}"></rect>`;
   for (const t of ticks(xLo, xHi)) {{
+    if (innerW/(xHi-xLo) < 28 && Math.round(log10(t)) % 2) continue;
     const x = sx(t);
     html += `<g class="tick"><line x1="${{x}}" x2="${{x}}" y1="${{margin.top}}" y2="${{margin.top+innerH}}"></line>${{powTickLabel(t, `x="${{x}}" y="${{margin.top+innerH+24}}" text-anchor="middle"`)}}</g>`;
   }}
   for (const t of ticks(yLo, yHi)) {{
+    if (innerH/(yHi-yLo) < 14 && Math.round(log10(t)) % 2) continue;
     const y = sy(t);
     html += `<g class="tick"><line x1="${{margin.left}}" x2="${{margin.left+innerW}}" y1="${{y}}" y2="${{y}}"></line>${{powTickLabel(t, `x="${{margin.left-10}}" y="${{y+4}}" text-anchor="end"`)}}</g>`;
   }}
@@ -1162,22 +1279,10 @@ function render() {{
   html += `<rect class="domain" x="${{margin.left}}" y="${{margin.top}}" width="${{innerW}}" height="${{innerH}}" fill="none"></rect>`;
   html += `<text class="axis-label" x="${{margin.left + innerW/2}}" y="${{height-24}}" text-anchor="middle">物理量子ビット数 / 物理エラー率</text>`;
   html += `<text class="axis-label" transform="translate(26 ${{margin.top + innerH/2}}) rotate(-90)" text-anchor="middle">古典計算時間 / 量子計算時間</text>`;
-  data.forEach(d => {{
-    const x = sx(d.devicePerformance);
-    const y = sy(d.classicalQuantumRuntimeRatio);
-    const r = d.isExperiment ? 8 : 6.4;
-    html += `<g data-i="${{DATA.indexOf(d)}}" style="fill:${{colors[d.category] || colors.other}}">${{categoryShape(d,x,y,r)}}</g>`;
-  }});
-  html += renderSvgLegend(margin.left + 12, margin.top + 12, isNarrow, data);
+  html += comparisonMarks(data, d => sx(d.devicePerformance), sy);
+  html += renderSvgLegend(margin.left + 6, 6, isNarrow, data);
   plot.innerHTML = html;
-  plot.querySelectorAll("g[data-i]").forEach(g => {{
-    g.addEventListener("mouseenter", e => showTip(DATA[+g.dataset.i], e));
-    g.addEventListener("mousemove", e => {{ if (!pinnedTip) positionTip(e); }});
-    g.addEventListener("mouseleave", hideTip);
-    g.addEventListener("focusin", e => showTip(DATA[+g.dataset.i], e));
-    g.addEventListener("click", e => pinTip(DATA[+g.dataset.i], e));
-    g.setAttribute("tabindex", "0");
-  }});
+  bindPoints(plot);
 }}
 function renderGateSpeed() {{
   const rect = gateSpeedSvg.getBoundingClientRect();
@@ -1185,7 +1290,7 @@ function renderGateSpeed() {{
   const height = Math.max(520, rect.height || 620);
   gateSpeedSvg.setAttribute("viewBox", `0 0 ${{width}} ${{height}}`);
   const isNarrow = width <= 520;
-  const margin = {{ left: isNarrow ? 74 : 90, right: isNarrow ? 34 : 34, top: 28, bottom: 76 }};
+  const margin = {{ left: isNarrow ? 62 : 90, right: 34, top: 128, bottom: 76 }};
   const innerW = width - margin.left - margin.right;
   const innerH = height - margin.top - margin.bottom;
   const data = visibleGateSpeedData();
@@ -1197,10 +1302,12 @@ function renderGateSpeed() {{
   const sy = v => margin.top + innerH - (log10(v) - log10(yMin)) / (log10(yMax) - log10(yMin)) * innerH;
   let html = `<rect class="plot-bg" x="0" y="0" width="${{width}}" height="${{height}}"></rect>`;
   for (const t of ticks(xLo, xHi)) {{
+    if (innerW/(xHi-xLo) < 28 && Math.round(log10(t)) % 2) continue;
     const x = sx(t);
     html += `<g class="tick"><line x1="${{x}}" x2="${{x}}" y1="${{margin.top}}" y2="${{margin.top+innerH}}"></line>${{powTickLabel(t, `x="${{x}}" y="${{margin.top+innerH+24}}" text-anchor="middle"`)}}</g>`;
   }}
   for (const t of ticks(yLo, yHi)) {{
+    if (innerH/(yHi-yLo) < 14 && Math.round(log10(t)) % 2) continue;
     const y = sy(t);
     html += `<g class="tick"><line x1="${{margin.left}}" x2="${{margin.left+innerW}}" y1="${{y}}" y2="${{y}}"></line>${{powTickLabel(t, `x="${{margin.left-10}}" y="${{y+4}}" text-anchor="end"`)}}</g>`;
   }}
@@ -1210,26 +1317,69 @@ function renderGateSpeed() {{
     html += `<text class="ratio-one-label" x="${{margin.left+innerW-6}}" y="${{y-7}}" text-anchor="end">古典=量子</text>`;
   }}
   html += `<rect class="domain" x="${{margin.left}}" y="${{margin.top}}" width="${{innerW}}" height="${{innerH}}" fill="none"></rect>`;
-  html += `<text class="axis-label" x="${{margin.left + innerW/2}}" y="${{height-24}}" text-anchor="middle">物理量子ビット数 / 物理エラー率 × 物理操作速度(MHz)</text>`;
+  const axis = "物理量子ビット数 / 物理エラー率 × 物理操作速度(MHz)";
+  const [deviceLabel,speedLabel] = axis.split(" × ");
+  const cx = margin.left + innerW/2;
+  html += `<text class="axis-label" x="${{cx}}" y="${{height-33}}" text-anchor="middle">${{width < 620 ? deviceLabel + '<tspan x="' + cx + '" dy="17">× ' + speedLabel + '</tspan>' : axis}}</text>`;
   html += `<text class="axis-label" transform="translate(26 ${{margin.top + innerH/2}}) rotate(-90)" text-anchor="middle">古典計算時間 / 量子計算時間</text>`;
-  data.forEach(d => {{
-    const x = sx(gateSpeedDevicePerformance(d));
-    const y = sy(d.classicalQuantumRuntimeRatio);
-    const r = d.isExperiment ? 8 : 6.4;
-    html += `<g data-i="${{DATA.indexOf(d)}}" style="fill:${{colors[d.category] || colors.other}}">${{categoryShape(d,x,y,r)}}</g>`;
-  }});
-  html += renderSvgLegend(margin.left + 12, margin.top + 12, isNarrow, data);
+  html += comparisonMarks(data, d => sx(gateSpeedDevicePerformance(d)), sy);
+  html += renderSvgLegend(margin.left + 6, 6, isNarrow, data);
   gateSpeedPlot.innerHTML = html;
-  gateSpeedPlot.querySelectorAll("g[data-i]").forEach(g => {{
+  bindPoints(gateSpeedPlot);
+}}
+function bindPoints(plot) {{
+  plot.querySelectorAll("g[data-i]").forEach(g => {{
     g.addEventListener("mouseenter", e => showTip(DATA[+g.dataset.i], e));
     g.addEventListener("mousemove", e => {{ if (!pinnedTip) positionTip(e); }});
     g.addEventListener("mouseleave", hideTip);
-    g.addEventListener("focusin", e => showTip(DATA[+g.dataset.i], e));
+    g.addEventListener("focusin", e => {{
+      const box = g.getBoundingClientRect();
+      showTip(DATA[+g.dataset.i], {{clientX: box.x, clientY: box.y}});
+    }});
+    g.addEventListener("focusout", hideTip);
     g.addEventListener("click", e => pinTip(DATA[+g.dataset.i], e));
     g.setAttribute("tabindex", "0");
   }});
 }}
+function renderComparisonChart() {{
+  const canvas = document.querySelector(".comparison-chart");
+  const data = visibleData().filter(d => d.review);
+  const pairs = comparisons.filter(c => data.includes(c.original) && data.includes(c.updated));
+  canvas.parentElement.hidden = !pairs.length;
+  if (!pairs.length) {{ canvas.innerHTML = ""; return; }}
+  const w = Math.max(330, canvas.getBoundingClientRect().width || 840);
+  const compact = w < 560, gap = (w-44)/pairs.length;
+  const center = i => 39 + (i+0.5)*gap;
+  const x = d => center(pairs.findIndex(c => c.id === d.review));
+  const [,,lo,hi] = nicePow(Math.min(1,...data.map(d => d.classicalQuantumRuntimeRatio)), Math.max(1,...data.map(d => d.classicalQuantumRuntimeRatio)));
+  const y = ratio => 83 + (hi-log10(ratio))*216/Math.max(1,hi-lo);
+  canvas.setAttribute("viewBox","0 0 "+w+" 336");
+  const threshold = y(1);
+  let marks = `<rect width="${{w}}" height="336" fill="white"/><rect x="38" y="${{threshold}}" width="${{w-44}}" height="${{330-threshold}}" fill="#eff9f7"/>`;
+  for (const t of ticks(lo,hi)) {{
+    const at = y(t);
+    if (Math.round(log10(t)) % 2 !== 0) continue;
+    marks += '<g class="tick"><line x1="38" x2="'+(w-6)+'" y1="'+at+'" y2="'+at+'" style="stroke:'+(t===1?'#78909c':'#edf1f5')+'"/>' +
+      (t === 1 ? '<text x="30" y="'+(at+4)+'" text-anchor="end" style="font-weight:700">1×</text>' : powTickLabel(t,'x="30" y="'+(at+4)+'" text-anchor="end"')) + '</g>';
+  }}
+  pairs.forEach((pair,i) => {{
+    const cx = center(i);
+    const label = (dy,text,color,size) => '<text x="'+cx+'" y="'+dy+'" text-anchor="middle" font-size="'+size+'" font-weight="650" fill="'+color+'" style="paint-order:stroke;stroke:white;stroke-width:3px">'+esc(text)+'</text>';
+    marks += label(14,pair.brand,"#64748b",compact?8:11) + label(29,pair.short,"#17202f",compact?10:13)
+           + label(44,pair.badge[lang],"#115e61",compact?9:11);
+    for (const d of [pair.original,pair.updated]) {{
+      const old = d.role === "original";
+      const v = d.classicalQuantumRuntimeRatio;
+      const value = compact ? Number(v.toPrecision(2)).toString() : fmt(v);
+      const shown = compact && (v >= 1e4 || v < 0.01) ? v.toExponential(1).replace("e+","e") : value;
+      marks += label(y(v)+(old?-15:23),shown+"×",old?"#64748b":"#115e61",compact?9:13);
+    }}
+  }});
+  canvas.innerHTML = marks + comparisonMarks(data, x, y, true);
+  bindPoints(canvas);
+}}
 function renderAll() {{
+  renderComparisonChart();
   render();
   renderGateSpeed();
 }}
@@ -1259,8 +1409,9 @@ function showTip(d, event, force = false) {{
   const paperTitle = d.paperHref
     ? `<a href="${{esc(d.paperHref)}}" target="_blank" rel="noopener">${{esc(d.paper)}}</a>`
     : esc(d.paper);
-  const source = d.classicalRuntimeSource === "gnfs-rsa250" ? `GNFS外挿 (RSA-${{d.rsaBits}})` : "元データ/論文記載";
+  const source = d.classicalRuntimeSource === "reported-ratio" ? (lang === "ja" ? "論文の報告倍率" : "Reported ratio") : d.classicalRuntimeSource === "gnfs-rsa250" ? `GNFS外挿 (RSA-${{d.rsaBits}})` : "元データ/論文記載";
   tooltip.innerHTML = `<div class="tip-header"><p class="tip-title">${{paperTitle}}</p><button type="button" class="tip-close" data-close-tip aria-label="詳細を閉じる">×</button></div>
+    ${{reviewSummary(d)}}
     <dl class="tip-grid">
       <dt>分類</dt><dd>${{esc(d.categoryLabel)}}</dd>
       <dt>問題</dt><dd>${{esc(d.problem)}}</dd>
@@ -1322,7 +1473,7 @@ function graphSvgSource() {{
   clone.setAttribute("width", String(parts[2] || 1200));
   clone.setAttribute("height", String(parts[3] || 720));
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.textContent = `.plot-bg{{fill:#fff}}.axis-label{{fill:#111827;font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}.tick text{{fill:#374151;font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}.tick line{{stroke:#e7e7e7;stroke-width:1}}.runtime-guide line{{stroke:#5f6b7a;stroke-width:1.15;stroke-dasharray:4 5;opacity:.72}}.runtime-guide text{{fill:#344054;font:650 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}}.domain{{stroke:#111827;stroke-width:1.35}}.point{{stroke:#fff;stroke-width:1.5;opacity:.9}}.point.is-experiment{{stroke:#111827;stroke-width:3;opacity:1}}.ratio-one{{stroke:#7a8699;stroke-width:1.2;stroke-dasharray:5 5}}.ratio-one-label{{fill:#667085;font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}`;
+  style.textContent = `.point.is-original{{fill:white;stroke:#567487;stroke-width:2.2;stroke-dasharray:3 2;opacity:.65}}.point.is-original:hover,.point.is-original.is-pinned{{opacity:1;stroke:#2454a6}}.plot-bg{{fill:#fff}}.axis-label{{fill:#111827;font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}.tick text{{fill:#374151;font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}.tick line{{stroke:#e7e7e7;stroke-width:1}}.runtime-guide line{{stroke:#5f6b7a;stroke-width:1.15;stroke-dasharray:4 5;opacity:.72}}.runtime-guide text{{fill:#344054;font:650 12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px}}.domain{{stroke:#111827;stroke-width:1.35}}.point{{stroke:#fff;stroke-width:1.5;opacity:.9}}.point.is-experiment{{stroke:#111827;stroke-width:3;opacity:1}}.ratio-one{{stroke:#7a8699;stroke-width:1.2;stroke-dasharray:5 5}}.ratio-one-label{{fill:#667085;font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}`;
   clone.insertBefore(style, clone.firstChild);
   return new XMLSerializer().serializeToString(clone);
 }}
@@ -1360,8 +1511,8 @@ function tsvEscape(value) {{
   return String(value ?? "NA").replace(/[\\t\\r\\n]+/g, " ").trim();
 }}
 function downloadCurrentTsv() {{
-  const header = ["date","category","problem","paper","paper_url","target","estimate_type","is_experiment","physical_qubits","physical_error_rate","device_performance_physical_qubits_per_error_rate","quantum_runtime_seconds","classical_runtime_seconds","classical_quantum_runtime_ratio","classical_runtime_source","rsa_bits","device","error_correction_code","physical_qubit_type","note"];
-  const rows = visibleData().map(d => [d.date,d.categoryLabel,d.problem,d.paper,d.paperHref,d.target,d.estimateType,d.isExperiment ? 1 : 0,d.physicalQubits,d.physicalErrorRate,d.devicePerformance,d.quantumRuntimeSeconds,d.classicalRuntimeSeconds,d.classicalQuantumRuntimeRatio,d.classicalRuntimeSource,d.rsaBits,d.device,d.errorCorrectionCode,d.physicalQubitType,d.classicalAssumptions || d.note || d.evidence || ""]);
+  const header = ["date","category","problem","paper","paper_url","target","estimate_type","is_experiment","physical_qubits","physical_error_rate","device_performance_physical_qubits_per_error_rate","quantum_runtime_seconds","classical_runtime_seconds","classical_quantum_runtime_ratio","classical_runtime_source","rsa_bits","device","error_correction_code","physical_qubit_type","note","comparison_id","comparison_role","comparison_source"];
+  const rows = visibleData().map(d => [d.date,d.categoryLabel,d.problem,d.paper,d.paperHref,d.target,d.estimateType,d.isExperiment ? 1 : 0,d.physicalQubits,d.physicalErrorRate,d.devicePerformance,d.quantumRuntimeSeconds,d.classicalRuntimeSeconds,d.classicalQuantumRuntimeRatio,d.classicalRuntimeSource,d.rsaBits,d.device,d.errorCorrectionCode,d.physicalQubitType,d.classicalAssumptions || d.note || d.evidence || "",d.review,d.role,d.comparisonSource]);
   const text = [header, ...rows].map(row => row.map(tsvEscape).join("\\t")).join("\\n") + "\\n";
   downloadBlob(new Blob([text], {{ type: "text/tab-separated-values;charset=utf-8" }}), "quantum_resource_estimates_speedup_graph_data.tsv");
 }}
@@ -1376,6 +1527,7 @@ document.querySelectorAll("[data-download]").forEach(btn => {{
 document.querySelector("[data-download-tsv]")?.addEventListener("click", downloadCurrentTsv);
 document.querySelectorAll("[data-category]").forEach(input => {{
   input.addEventListener("change", () => {{
+    closeTip();
     if (input.checked) state.categories.add(input.dataset.category);
     else state.categories.delete(input.dataset.category);
     renderAll();
@@ -1403,6 +1555,8 @@ renderAll();
       <p class="subtitle">横軸は物理量子ビット数 / 物理エラー率、縦軸は古典計算時間 / 量子計算時間です。RSA系の古典時間はGNFS主項をRSA-250実績に合わせて外挿しています。</p>
     </div>
     <div class="controls" aria-label="graph controls">
+      <label class="check"><input type="checkbox" data-review-only>再評価のみ表示</label>
+      <a class="action" href="#comparisons">再評価の一覧</a>
       <button type="button" class="action" data-download="svg">SVG保存</button>
       <button type="button" class="action" data-download="png">PNG保存</button>
       <button type="button" class="action" data-download-tsv>TSV保存</button>
@@ -1414,6 +1568,11 @@ renderAll();
   </div>
   <div class="layout">
     <div class="chart-stack">
+      <section class="chart-card comparison-panel">
+        <h2 class="chart-heading">実験別の古典／量子時間比</h2>
+        <p class="chart-note">薄い破線が当初の値、矢印の先が後続の値です。1倍より下は古典側が短いことを示します。点を選ぶと比較条件と出典を確認できます。</p>
+        <svg class="comparison-chart" role="img" aria-label="Reported and updated ratios by experiment"></svg>
+      </section>
       <section class="chart-card" aria-label="device performance and classical quantum runtime ratio scatter plot">
         <h2 class="chart-heading">物理量子ビット数 / 物理エラー率</h2>
         <p class="chart-note">従来の生デバイス性能指標を横軸にした表示です。</p>
@@ -1432,6 +1591,7 @@ renderAll();
       </section>
     </div>
     <aside class="side">
+      {REVIEW_NOTES}
       <h2>RSA古典時間の概算</h2>
       <p>RSA系の古典計算時間は、General Number Field Sieve (GNFS) の主項を使って概算しています。RSA modulusのbit長を b とし、N ≃ 2^b と近似します。</p>
       <code class="formula">C(b)=exp(c(b log 2)^(1/3)(log(b log 2))^(2/3)), c=(64/9)^(1/3)</code>
@@ -1451,7 +1611,6 @@ renderAll();
         <li>RSA以外は、元データに古典計算時間または古典/量子時間比がある場合だけ表示します。</li>
         <li>黒い太枠で強調した点は、元論文で実際に実験として実施されたエントリです。</li>
       </ul>
-      {WILLOW_NOTE}
       <h3>横軸の読み方</h3>
       <p>1枚目の横軸は、誤り訂正前の生デバイス性能を粗く表す補助指標として、物理量子ビット数を物理エラー率で割った値を使っています。2枚目ではその値に、physical gate time と physical measurement time のうち遅い方から求めた物理操作速度(MHz)を掛けています。点にマウスを合わせると詳細を表示し、クリックすると表示を固定できます。固定表示は×ボタンで閉じられます。</p>
     </aside>
@@ -1923,7 +2082,9 @@ renderAll();
 
 
 def build_graph_html(base: Path, header: list[str], rows: list[list[str]]) -> str:
-    points_json = json.dumps(graph_points(header, rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    duplicates = comparison_config(base)["duplicateGateCounts"]
+    points = [p for p in graph_points(header, rows) if p["estimateType"] not in duplicates]
+    points_json = json.dumps(points, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     css = """
 html{box-sizing:border-box;overflow-x:hidden}*,*:before,*:after{box-sizing:inherit}body{margin:0;overflow-x:hidden;background:#f7f7f5;color:#17202f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}.page{min-height:100vh;width:100%;max-width:100vw;overflow-x:hidden;padding:22px clamp(14px,2.4vw,34px)}.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:0 0 14px;width:100%;min-width:0}.title{margin:0;font-size:24px;letter-spacing:0}.subtitle{margin:4px 0 0;color:#667085;font-size:13px;overflow-wrap:anywhere;word-break:break-all}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;max-width:100%}.segmented{display:inline-flex;border:1px solid #cfd6e2;border-radius:8px;overflow:hidden;background:#fff}.segmented button{border:0;border-right:1px solid #cfd6e2;background:#fff;color:#344054;padding:8px 10px;font:inherit;font-size:13px;cursor:pointer}.segmented button:last-child{border-right:0}.segmented button[aria-pressed=true]{background:#2454a6;color:#fff}.rate-control{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfd6e2;border-radius:8px;background:#fff;color:#344054;padding:6px 8px;font-size:13px;white-space:nowrap}.rate-control input{width:9.5ch;border:0;border-bottom:1px solid #cfd6e2;border-radius:0;padding:2px 0;font:inherit;text-align:right;color:#17202f;background:transparent}.rate-control input:focus{outline:0;border-bottom-color:#2454a6}.action{border:1px solid #cfd6e2;border-radius:8px;background:#fff;color:#344054;padding:8px 10px;font:inherit;font-size:13px;cursor:pointer}.action:hover{border-color:#98a2b3;background:#f8fafc}.check,.legend-key{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #cfd6e2;border-radius:8px;padding:7px 9px;font-size:13px;white-space:nowrap}.check input{margin:0}.legend-key{color:#344054}.marker{display:inline-block;width:11px;height:11px;flex:0 0 auto}.marker.chemistry{background:#b6423a;border-radius:2px}.marker.crypto{background:#2454a6;border-radius:50%}.marker.other{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:11px solid #d39b18}.marker.subroutine{width:12px;height:12px;background:#fff;border:2px solid #475467;transform:rotate(45deg)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start;width:100%;min-width:0}.chart-card,.side{max-width:100%;background:#fff;border:1px solid #d6d6d6;border-radius:8px}.chart-card{min-width:0;overflow:hidden}.chart-wrap{position:relative;height:calc(100vh - 166px);min-height:560px}.chart{display:block;width:100%;height:100%;touch-action:none}.plot-bg{fill:#fff}.axis-label{fill:#111827;font-size:14px;font-weight:700}.tick text{fill:#374151;font-size:12px}.tick line{stroke:#e7e7e7;stroke-width:1}.runtime-guide line{stroke:#5f6b7a;stroke-width:1.15;stroke-dasharray:4 5;opacity:.72}.runtime-guide text{fill:#344054;font-size:12px;font-weight:650;paint-order:stroke;stroke:#fff;stroke-width:3px}.domain{stroke:#111827;stroke-width:1.35}.point{cursor:pointer;stroke:#fff;stroke-width:1.5;transition:r .12s ease,opacity .12s ease}.point.is-subroutine{fill:#fff;stroke:inherit;stroke-width:2.4;opacity:1}.point.is-muted{opacity:.18}.point.is-hovered,.point.is-pinned{stroke:#111827;stroke-width:2.5}.side{padding:14px;min-height:360px}.side h2{margin:0 0 8px;font-size:16px}.side p{margin:8px 0;color:#475467;font-size:13px}.side ul{margin:8px 0 0;padding-left:18px;color:#475467;font-size:13px}.side li{margin:6px 0}.side a{color:#184e77;text-decoration-thickness:1px;text-underline-offset:2px}.tooltip{position:fixed;z-index:20;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;display:none;background:#fff;border:1px solid #aeb8c8;border-radius:8px;box-shadow:0 18px 48px rgba(20,31,50,.24);padding:12px;pointer-events:auto}.tooltip.is-open{display:block}.tooltip.is-pinned{border-color:#2454a6}.tip-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 6px}.tip-title{font-weight:700;margin:0;min-width:0}.tip-title a{color:#2454a6;text-decoration-thickness:1px;text-underline-offset:2px}.tip-close{flex:0 0 auto;width:26px;height:26px;border:1px solid #cfd6e2;border-radius:50%;background:#fff;color:#344054;font-size:18px;line-height:20px;cursor:pointer}.tip-close:hover{background:#f8fafc;border-color:#98a2b3}.tip-grid{display:grid;grid-template-columns:128px 1fr;gap:4px 8px;font-size:12px}.tip-grid dt{color:#667085}.tip-grid dd{margin:0;color:#17202f;overflow-wrap:anywhere}.tip-note{margin:8px 0 0;color:#475467;font-size:12px;white-space:normal;overflow-wrap:anywhere}.empty{display:none;position:absolute;inset:0;align-items:center;justify-content:center;color:#667085;font-size:14px}.empty.is-open{display:flex}.footer-note{max-width:1120px;margin:14px 0 0;color:#667085;font-size:12px}@media(max-width:1240px){.topbar{align-items:flex-start;flex-direction:column}.topbar>div{min-width:0;max-width:100%}.layout{grid-template-columns:minmax(0,1fr)}.side{max-width:none}.page{overflow-x:hidden}}@media(max-width:720px){.page{padding:16px 10px}.chart-card,.side{border-radius:6px}.chart-wrap{height:62vh;min-height:420px}.title{font-size:21px}.controls{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;align-items:stretch}.segmented{width:100%}.segmented button{flex:1;padding:8px 6px}.action,.check,.legend-key,.rate-control{justify-content:center;min-width:0;font-size:12px;white-space:normal}.check{justify-content:flex-start}.rate-control input{width:7ch}.side{min-width:0}.axis-label{font-size:13px}.tick text{font-size:11px}}
 """
@@ -2685,7 +2846,12 @@ def english_public_graph_html(html_text: str) -> str:
     replacements = [
         ('<html lang="ja">', '<html lang="en">'),
         (AI_EXTRACTION_NOTICE, AI_EXTRACTION_NOTICE_EN),
-        (WILLOW_NOTE, WILLOW_NOTE_EN),
+        (REVIEW_NOTES, REVIEW_NOTES_EN),
+        ("実験別の古典／量子時間比", "Classical / quantum runtime by experiment"),
+        ("薄い破線が当初の値、矢印の先が後続の値です。1倍より下は古典側が短いことを示します。点を選ぶと比較条件と出典を確認できます。", "Dashed markers show original values. Arrows point to updates. Below 1× the classical time is shorter. Select a point for conditions and sources."),
+        ("再評価のみ表示", "Show reassessments only"),
+        ("当初の報告 → 後続の比較", "Original → Updated"),
+        ("再評価の一覧", "Comparison notes"),
         ("横軸の読み方", "Reading the horizontal axes"),
         ("量子リソース見積もりグラフ", "Quantum Resource Estimate Graph"),
         ("量子・古典計算時間比と生デバイス性能指標", "Quantum-Classical Runtime Ratio and Raw Device Performance"),

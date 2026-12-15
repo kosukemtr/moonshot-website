@@ -1,0 +1,123 @@
+{
+  "pairs": [
+    {
+      "id": "h2",
+      "title": "Quantinuum H2 · P9",
+      "original": "Quantinuum H2 / P9 / initial TNS + BP extrapolation / no error correction",
+      "updated": "Quantinuum H2 peaked-circuit experiment / no error correction / Kremer-Dupuis MPO baseline",
+      "ja": "ピーク特定で逆転。同じ56量子ビット回路で、H2の登録値7,200秒に対し、古典側は外挿10¹⁴秒からA100での縮約4,059秒へ。出力分布全体の再現は対象外です。",
+      "en": "Peak finding reversed on the same 56-qubit circuit. H2 logged 7,200 s. The classical estimate of 10¹⁴ s gave way to a 4,059 s A100 contraction. This tests peak identification only.",
+      "links": [
+        {
+          "url": "https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/83",
+          "ja": "H2の登録値",
+          "en": "H2 timing"
+        },
+        {
+          "url": "https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/253",
+          "ja": "CPU 9秒の未検証投稿（回路ごとに調整）",
+          "en": "Unverified 9 s CPU submission tuned to this instance"
+        }
+      ],
+      "brand": "Quantinuum",
+      "short": "H2 · P9",
+      "badge": {
+        "ja": "ピーク特定",
+        "en": "Peak"
+      }
+    },
+    {
+      "id": "eagle",
+      "title": "IBM Eagle · Z62",
+      "original": "IBM Eagle / original tensor network timing / no error correction",
+      "updated": "IBM Eagle ibm_kyiv experiment / no error correction / Begusic fast SPD baseline",
+      "ja": "近似計算で逆転。20ステップの測定は1点9.5時間。元の古典計算は30時間、SPDは複数条件の平均で1点10秒です。角度ごとの精度は異なり、初期値は原論文の実行時間から算出しました。",
+      "en": "Approximate simulation was faster. The 20-step experiment took 9.5 h per point. The original simulation took 30 h, compared with an average of 10 s per point for SPD across several settings. Accuracy varies by angle. The initial ratio is calculated from reported times.",
+      "links": [
+        {
+          "url": "https://arxiv.org/pdf/2610.17755v1#page=31",
+          "ja": "PADO-Pauliは20点で105〜215秒",
+          "en": "PADO-Pauli took 105–215 s for 20 fields"
+        }
+      ],
+      "brand": "IBM",
+      "short": "Eagle",
+      "badge": {
+        "ja": "近似計算",
+        "en": "Approx."
+      }
+    },
+    {
+      "id": "heron",
+      "title": "IBM Heron · Hubbard",
+      "original": "IBM Heron / original ITensor CPU comparison / no error correction",
+      "updated": "Hartnett/Q-CTRL IBM Heron experiment / no error correction / Rausch TDVP GPU baseline",
+      "ja": "優位幅が縮小。最大3,000倍の報告から約36倍へ。量子側はQPUの166秒のみ。H200での100分は同程度の表現力での比較で、全時間域で収束した計算ではありません。",
+      "en": "The reported maximum of 3,000× fell to about 36×. The 166 s counts QPU time only. The 100 min H200 run had comparable expressive power but did not converge over the entire evolution.",
+      "brand": "IBM",
+      "short": "Heron",
+      "badge": {
+        "ja": "差が縮小",
+        "en": "Narrowed"
+      }
+    },
+    {
+      "id": "sycamore",
+      "title": "Google Sycamore · 53",
+      "original": "Sycamore 53 / original qsimh estimate / no error correction",
+      "updated": "Sycamore 53 / Zhao et al. / XEB throughput / no error correction",
+      "ja": "XEBスコアで逆転。初出は100万件の外挿と実測、更新後は300万件同士でGPU 86.4秒、量子600秒です。XEB 0.002に合わせた選別を含み、分布の一致は未確認です。",
+      "en": "The XEB benchmark reversed. The original comparison used 1 million samples. For 3 million samples the GPUs took 86.4 s and Sycamore took 600 s. Selection targets XEB 0.002. Matching the score does not establish matching distributions.",
+      "brand": "Google",
+      "short": "SYC-53",
+      "badge": {
+        "ja": "XEB比較",
+        "en": "XEB"
+      }
+    },
+    {
+      "id": "willow",
+      "title": "Google Willow · OTOC(2)",
+      "original": "Willow OTOC(2) / original Frontier TN estimate / no error correction",
+      "updated": "Willow OTOC(2) / approximate CCS q=30, H=16, D=4096 / no error correction",
+      "ja": "測定信号の近似で逆転。65量子ビットの測定7,560秒に対し、コア幅30のCCSは中央値1,912.2秒。50回路の変動をSNR 2.03で再現しました。理想値に対する同精度は未確認です。",
+      "en": "The approximate reproduction of fluctuations took less time. For 65 qubits Willow took 7,560 s per circuit and CCS with a 30-qubit core took a median of 1,912.2 s. SNR was 2.03 against 50 measurements. Equal accuracy against ideal values is unverified.",
+      "links": [
+        {
+          "url": "https://arxiv.org/abs/2612.17309",
+          "ja": "CCSの手法",
+          "en": "CCS method"
+        }
+      ],
+      "brand": "Google",
+      "short": "Willow",
+      "badge": {
+        "ja": "信号の近似",
+        "en": "Signal"
+      }
+    },
+    {
+      "id": "syc67",
+      "title": "Google Sycamore · 67",
+      "original": "Sycamore SYC-67 RCS experiment / no error correction",
+      "updated": "SYC-67 / alternative Frontier model / no error correction",
+      "ja": "モデルを変更した試算。100万件でメモリ制約を置く1万年と、上限を置かない1,300年を比較。量子側もパルス時間からの推定で、実測による逆転は確認できません。",
+      "en": "Alternative models for 1 million samples give 10,000 years with a memory limit and 1,300 years without one. Quantum time is also estimated from pulse timings. No measured reversal.",
+      "brand": "Google",
+      "short": "SYC-67",
+      "badge": {
+        "ja": "モデル差",
+        "en": "Model"
+      }
+    }
+  ],
+  "excludeFromRatios": [
+    "analogue-digital XY thermalization experiment / no error correction / Frontier tensor-network lower-bound baseline",
+    "Sycamore RCS experiment / no error correction"
+  ],
+  "duplicateGateCounts": [
+    "Quantinuum H2 / P9 / initial TNS + BP extrapolation / no error correction",
+    "IBM Heron / original ITensor CPU comparison / no error correction",
+    "SYC-67 / alternative Frontier model / no error correction"
+  ]
+}

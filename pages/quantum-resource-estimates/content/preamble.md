@@ -51,6 +51,10 @@
 - [He et al., 2026, Regularized Warm-Started Quantum Approximate Optimization and Conditions for Surpassing Classical Solvers on the Max-Cut Problem](https://arxiv.org/pdf/2603.10191v1)
 - [Bermejo and Cerezo, 2026, Coherent-core simulation for quantum dynamics](https://arxiv.org/pdf/2612.17309v1)
 - [Bermejo and Cerezo, 2026, Coherent-core simulation of out-of-time-order correlators](https://arxiv.org/pdf/2612.17283v1)
+- [Zhao et al., 2024, Leapfrogging Sycamore](https://arxiv.org/pdf/2406.18889v1)
+- [Sedrakyan et al., 2026, Quantum computational advantage in random-circuit sampling on IBM superconducting quantum computers](https://arxiv.org/pdf/2609.28657v3)
+- [Kim and Lee, 2026, PADO-Pauli](https://arxiv.org/pdf/2610.17755v1)
+- [Wang et al., 2026, Classical reproduction of quantum advantage experiments on thermalizing many-body dynamics](https://arxiv.org/pdf/2612.04039v1)
 
 ## 主表
 
