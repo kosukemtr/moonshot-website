@@ -440,6 +440,8 @@ def normalize_numeric(field: str, value: float, unit: str) -> tuple[str, float, 
         return "cycle_count", value, "cycles"
     if field == "実行時間(s)":
         return "runtime_seconds", value, "seconds"
+    if field == "古典計算時間(s)":
+        return "classical_runtime_seconds", value, "seconds"
     if field == "時空間体積(qubit-days)":
         return "spacetime_volume_qubit_days", value, "qubit_days"
     if field == "物理エラー率(fraction)":
@@ -985,6 +987,14 @@ def speedup_graph_points(header: list[str], rows: list[list[str]]) -> list[dict[
     return points
 
 
+WILLOW_NOTE = """<h3 id="willow">Willow の65量子ビット実験</h3>
+      <p>同じ実験に対し、古典計算法ごとに点を分けました。<a href="https://arxiv.org/pdf/2506.10191#page=5">Googleの約13,000倍</a>は、Frontierでのテンソルネットワーク縮約の推定時間と比較した値です。</p>
+      <p>古典近似法<a href="https://arxiv.org/abs/2612.17309">CCS</a>では、<a href="https://arxiv.org/pdf/2612.17283v1#page=5">コア幅30の条件</a>で1回路あたり中央値1,912.2秒、Willowの測定は7,560秒です。50回路間の信号の変動は測定値とよく一致しました（SNR 2.03）。理想値に対する両者の精度は未確認です。</p>"""
+WILLOW_NOTE_EN = """<h3 id="willow">The 65-qubit Willow experiment</h3>
+      <p>Each point compares the same experiment with a different classical calculation. <a href="https://arxiv.org/pdf/2506.10191#page=5">Google’s reported 13,000× speedup</a> uses the estimated time for tensor network contraction on Frontier.</p>
+      <p>The approximate classical method <a href="https://arxiv.org/abs/2612.17309">CCS</a> took a median of 1,912.2 seconds per circuit <a href="https://arxiv.org/pdf/2612.17283v1#page=5">with a 30-qubit core</a>. Willow took 7,560 seconds per circuit. CCS reproduced the measured fluctuations across 50 circuits (SNR 2.03). The accuracy of each method relative to ideal values remains unknown.</p>"""
+
+
 def build_speedup_graph_html(base: Path, header: list[str], rows: list[list[str]]) -> str:
     points_json = json.dumps(speedup_graph_points(header, rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     refs_json = json.dumps(speedup_reference_values(), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -1441,6 +1451,8 @@ renderAll();
         <li>RSA以外は、元データに古典計算時間または古典/量子時間比がある場合だけ表示します。</li>
         <li>黒い太枠で強調した点は、元論文で実際に実験として実施されたエントリです。</li>
       </ul>
+      {WILLOW_NOTE}
+      <h3>横軸の読み方</h3>
       <p>1枚目の横軸は、誤り訂正前の生デバイス性能を粗く表す補助指標として、物理量子ビット数を物理エラー率で割った値を使っています。2枚目ではその値に、physical gate time と physical measurement time のうち遅い方から求めた物理操作速度(MHz)を掛けています。点にマウスを合わせると詳細を表示し、クリックすると表示を固定できます。固定表示は×ボタンで閉じられます。</p>
     </aside>
   </div>
@@ -2673,6 +2685,8 @@ def english_public_graph_html(html_text: str) -> str:
     replacements = [
         ('<html lang="ja">', '<html lang="en">'),
         (AI_EXTRACTION_NOTICE, AI_EXTRACTION_NOTICE_EN),
+        (WILLOW_NOTE, WILLOW_NOTE_EN),
+        ("横軸の読み方", "Reading the horizontal axes"),
         ("量子リソース見積もりグラフ", "Quantum Resource Estimate Graph"),
         ("量子・古典計算時間比と生デバイス性能指標", "Quantum-Classical Runtime Ratio and Raw Device Performance"),
         (

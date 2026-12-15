@@ -49,6 +49,8 @@
 - [Erickson et al., 2026, Quantum computing at the MegaQuOp scale: lattice surgery resource estimates for a condensed matter application](https://arxiv.org/pdf/2611.41716v1)
 - [Sharma and Lau, 2026, Reducing the arithmetic cost of quantum derivative pricing with language-model circuit design](https://arxiv.org/pdf/2611.04431v2)
 - [He et al., 2026, Regularized Warm-Started Quantum Approximate Optimization and Conditions for Surpassing Classical Solvers on the Max-Cut Problem](https://arxiv.org/pdf/2603.10191v1)
+- [Bermejo and Cerezo, 2026, Coherent-core simulation for quantum dynamics](https://arxiv.org/pdf/2612.17309v1)
+- [Bermejo and Cerezo, 2026, Coherent-core simulation of out-of-time-order correlators](https://arxiv.org/pdf/2612.17283v1)
 
 ## 主表
 
