@@ -1050,7 +1050,6 @@ html{box-sizing:border-box;overflow-x:hidden}*,*:before,*:after{box-sizing:inher
 """
     css += """
 .point.is-original{fill:white;stroke:#567487;stroke-width:2.2;stroke-dasharray:3 2;opacity:.65}.point.is-original:hover,.point.is-original.is-pinned{opacity:1;stroke:#2454a6}
-.comparison-chart{display:block;width:100%;height:336px}.comparison-panel{padding-bottom:5px}
 #comparisons{border-bottom:1px solid #d6dce4;padding-bottom:16px;margin-bottom:18px}
 #comparisons details{font-size:13px;margin:10px 0}
 #comparisons summary{cursor:pointer;font-weight:600}
@@ -1181,15 +1180,15 @@ function renderReviews() {{
       ratioLinks(c) + '<p>' + esc(c[lang]) + '</p><div class="review-links">' + links + '</div></article>';
   }}).join("");
 }}
-function comparisonMarks(data, xFor, sy, overview = false) {{
+function comparisonMarks(data, xFor, sy) {{
   let arrows = "", marks = "";
   for (const {{original, updated}} of comparisons) {{
     if (!data.includes(original) || !data.includes(updated)) continue;
     const x = xFor(original), y0 = sy(original.classicalQuantumRuntimeRatio), y1 = sy(updated.classicalQuantumRuntimeRatio);
     const sign = Math.sign(y1-y0);
     if (!sign) continue;
-    const short = Math.abs(y1-y0) < (overview ? 30 : 44);
-    const bend = overview ? 26 : 38;
+    const short = Math.abs(y1-y0) < 44;
+    const bend = 38;
     // Route short changes around the markers so the arrowhead stays visible.
     const tip = short ? x+10 : x, end = short ? y1 : y1-10*sign;
     const line = short ? 'M '+(x+9)+' '+y0+' C '+(x+bend)+' '+y0+' '+(x+bend)+' '+end+' '+tip+' '+end
@@ -1202,7 +1201,7 @@ function comparisonMarks(data, xFor, sy, overview = false) {{
   for (const d of [...data].sort((a,b) => Number(!!a.review) - Number(!!b.review))) {{
     const x = xFor(d), y = sy(d.classicalQuantumRuntimeRatio);
     const label = (d.comparison?.title || d.estimateType) + " " + fmt(d.classicalQuantumRuntimeRatio) + "×";
-    const shape = categoryShape(d,x,y,overview ? 6 : d.isExperiment ? 8 : 6.4);
+    const shape = categoryShape(d,x,y,d.isExperiment ? 8 : 6.4);
     marks += '<g data-i="'+DATA.indexOf(d)+'" aria-label="'+esc(label)+'" style="fill:'+(colors[d.category] || colors.other)+'">' +
       shape + '</g>';
   }}
@@ -1341,45 +1340,7 @@ function bindPoints(plot) {{
     g.setAttribute("tabindex", "0");
   }});
 }}
-function renderComparisonChart() {{
-  const canvas = document.querySelector(".comparison-chart");
-  const data = visibleData().filter(d => d.review);
-  const pairs = comparisons.filter(c => data.includes(c.original) && data.includes(c.updated));
-  canvas.parentElement.hidden = !pairs.length;
-  if (!pairs.length) {{ canvas.innerHTML = ""; return; }}
-  const w = Math.max(330, canvas.getBoundingClientRect().width || 840);
-  const compact = w < 560, gap = (w-44)/pairs.length;
-  const center = i => 39 + (i+0.5)*gap;
-  const x = d => center(pairs.findIndex(c => c.id === d.review));
-  const [,,lo,hi] = nicePow(Math.min(1,...data.map(d => d.classicalQuantumRuntimeRatio)), Math.max(1,...data.map(d => d.classicalQuantumRuntimeRatio)));
-  const y = ratio => 83 + (hi-log10(ratio))*216/Math.max(1,hi-lo);
-  canvas.setAttribute("viewBox","0 0 "+w+" 336");
-  const threshold = y(1);
-  let marks = `<rect width="${{w}}" height="336" fill="white"/><rect x="38" y="${{threshold}}" width="${{w-44}}" height="${{330-threshold}}" fill="#eff9f7"/>`;
-  for (const t of ticks(lo,hi)) {{
-    const at = y(t);
-    if (Math.round(log10(t)) % 2 !== 0) continue;
-    marks += '<g class="tick"><line x1="38" x2="'+(w-6)+'" y1="'+at+'" y2="'+at+'" style="stroke:'+(t===1?'#78909c':'#edf1f5')+'"/>' +
-      (t === 1 ? '<text x="30" y="'+(at+4)+'" text-anchor="end" style="font-weight:700">1×</text>' : powTickLabel(t,'x="30" y="'+(at+4)+'" text-anchor="end"')) + '</g>';
-  }}
-  pairs.forEach((pair,i) => {{
-    const cx = center(i);
-    const label = (dy,text,color,size) => '<text x="'+cx+'" y="'+dy+'" text-anchor="middle" font-size="'+size+'" font-weight="650" fill="'+color+'" style="paint-order:stroke;stroke:white;stroke-width:3px">'+esc(text)+'</text>';
-    marks += label(14,pair.brand,"#64748b",compact?8:11) + label(29,pair.short,"#17202f",compact?10:13)
-           + label(44,pair.badge[lang],"#115e61",compact?9:11);
-    for (const d of [pair.original,pair.updated]) {{
-      const old = d.role === "original";
-      const v = d.classicalQuantumRuntimeRatio;
-      const value = compact ? Number(v.toPrecision(2)).toString() : fmt(v);
-      const shown = compact && (v >= 1e4 || v < 0.01) ? v.toExponential(1).replace("e+","e") : value;
-      marks += label(y(v)+(old?-15:23),shown+"×",old?"#64748b":"#115e61",compact?9:13);
-    }}
-  }});
-  canvas.innerHTML = marks + comparisonMarks(data, x, y, true);
-  bindPoints(canvas);
-}}
 function renderAll() {{
-  renderComparisonChart();
   render();
   renderGateSpeed();
 }}
@@ -1568,11 +1529,6 @@ renderAll();
   </div>
   <div class="layout">
     <div class="chart-stack">
-      <section class="chart-card comparison-panel">
-        <h2 class="chart-heading">実験別の古典／量子時間比</h2>
-        <p class="chart-note">薄い破線が当初の値、矢印の先が後続の値です。1倍より下は古典側が短いことを示します。点を選ぶと比較条件と出典を確認できます。</p>
-        <svg class="comparison-chart" role="img" aria-label="Reported and updated ratios by experiment"></svg>
-      </section>
       <section class="chart-card" aria-label="device performance and classical quantum runtime ratio scatter plot">
         <h2 class="chart-heading">物理量子ビット数 / 物理エラー率</h2>
         <p class="chart-note">従来の生デバイス性能指標を横軸にした表示です。</p>
@@ -2847,8 +2803,6 @@ def english_public_graph_html(html_text: str) -> str:
         ('<html lang="ja">', '<html lang="en">'),
         (AI_EXTRACTION_NOTICE, AI_EXTRACTION_NOTICE_EN),
         (REVIEW_NOTES, REVIEW_NOTES_EN),
-        ("実験別の古典／量子時間比", "Classical / quantum runtime by experiment"),
-        ("薄い破線が当初の値、矢印の先が後続の値です。1倍より下は古典側が短いことを示します。点を選ぶと比較条件と出典を確認できます。", "Dashed markers show original values. Arrows point to updates. Below 1× the classical time is shorter. Select a point for conditions and sources."),
         ("再評価のみ表示", "Show reassessments only"),
         ("当初の報告 → 後続の比較", "Original → Updated"),
         ("再評価の一覧", "Comparison notes"),

@@ -18,13 +18,7 @@
           "ja": "CPU 9秒の未検証投稿（回路ごとに調整）",
           "en": "Unverified 9 s CPU submission tuned to this instance"
         }
-      ],
-      "brand": "Quantinuum",
-      "short": "H2 · P9",
-      "badge": {
-        "ja": "ピーク特定",
-        "en": "Peak"
-      }
+      ]
     },
     {
       "id": "eagle",
@@ -39,13 +33,7 @@
           "ja": "PADO-Pauliは20点で105〜215秒",
           "en": "PADO-Pauli took 105–215 s for 20 fields"
         }
-      ],
-      "brand": "IBM",
-      "short": "Eagle",
-      "badge": {
-        "ja": "近似計算",
-        "en": "Approx."
-      }
+      ]
     },
     {
       "id": "heron",
@@ -53,13 +41,7 @@
       "original": "IBM Heron / original ITensor CPU comparison / no error correction",
       "updated": "Hartnett/Q-CTRL IBM Heron experiment / no error correction / Rausch TDVP GPU baseline",
       "ja": "優位幅が縮小。最大3,000倍の報告から約36倍へ。量子側はQPUの166秒のみ。H200での100分は同程度の表現力での比較で、全時間域で収束した計算ではありません。",
-      "en": "The reported maximum of 3,000× fell to about 36×. The 166 s counts QPU time only. The 100 min H200 run had comparable expressive power but did not converge over the entire evolution.",
-      "brand": "IBM",
-      "short": "Heron",
-      "badge": {
-        "ja": "差が縮小",
-        "en": "Narrowed"
-      }
+      "en": "The reported maximum of 3,000× fell to about 36×. The 166 s counts QPU time only. The 100 min H200 run had comparable expressive power but did not converge over the entire evolution."
     },
     {
       "id": "sycamore",
@@ -67,13 +49,7 @@
       "original": "Sycamore 53 / original qsimh estimate / no error correction",
       "updated": "Sycamore 53 / Zhao et al. / XEB throughput / no error correction",
       "ja": "XEBスコアで逆転。初出は100万件の外挿と実測、更新後は300万件同士でGPU 86.4秒、量子600秒です。XEB 0.002に合わせた選別を含み、分布の一致は未確認です。",
-      "en": "The XEB benchmark reversed. The original comparison used 1 million samples. For 3 million samples the GPUs took 86.4 s and Sycamore took 600 s. Selection targets XEB 0.002. Matching the score does not establish matching distributions.",
-      "brand": "Google",
-      "short": "SYC-53",
-      "badge": {
-        "ja": "XEB比較",
-        "en": "XEB"
-      }
+      "en": "The XEB benchmark reversed. The original comparison used 1 million samples. For 3 million samples the GPUs took 86.4 s and Sycamore took 600 s. Selection targets XEB 0.002. Matching the score does not establish matching distributions."
     },
     {
       "id": "willow",
@@ -88,13 +64,7 @@
           "ja": "CCSの手法",
           "en": "CCS method"
         }
-      ],
-      "brand": "Google",
-      "short": "Willow",
-      "badge": {
-        "ja": "信号の近似",
-        "en": "Signal"
-      }
+      ]
     },
     {
       "id": "syc67",
@@ -102,13 +72,7 @@
       "original": "Sycamore SYC-67 RCS experiment / no error correction",
       "updated": "SYC-67 / alternative Frontier model / no error correction",
       "ja": "モデルを変更した試算。100万件でメモリ制約を置く1万年と、上限を置かない1,300年を比較。量子側もパルス時間からの推定で、実測による逆転は確認できません。",
-      "en": "Alternative models for 1 million samples give 10,000 years with a memory limit and 1,300 years without one. Quantum time is also estimated from pulse timings. No measured reversal.",
-      "brand": "Google",
-      "short": "SYC-67",
-      "badge": {
-        "ja": "モデル差",
-        "en": "Model"
-      }
+      "en": "Alternative models for 1 million samples give 10,000 years with a memory limit and 1,300 years without one. Quantum time is also estimated from pulse timings. No measured reversal."
     }
   ],
   "excludeFromRatios": [
