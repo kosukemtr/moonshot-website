@@ -55,6 +55,12 @@
 - [Sedrakyan et al., 2026, Quantum computational advantage in random-circuit sampling on IBM superconducting quantum computers](https://arxiv.org/pdf/2609.28657v3)
 - [Kim and Lee, 2026, PADO-Pauli](https://arxiv.org/pdf/2610.17755v1)
 - [Wang et al., 2026, Classical reproduction of quantum advantage experiments on thermalizing many-body dynamics](https://arxiv.org/pdf/2612.04039v1)
+- [Penuel et al., 2024, Detailed assessment of calculating drag force with quantum computers](https://arxiv.org/pdf/2406.06323v4)
+- [C. Liu et al., 2026, Encoding Choices and Fault-Tolerant Resource Estimates for Digital Quantum Hamiltonian Descent](https://arxiv.org/pdf/2607.16996v1)
+- [Rudolph and Holmes, 2026, Exploiting system geometry and spatial Markovianity to simulate quantum circuits](https://arxiv.org/pdf/2612.06180v1)
+- [Resolving Structure in Prethermal Floquet Dynamics with Precision Quantum Computation](https://arxiv.org/pdf/2607.24937v2)
+- [Y. Liu et al., 2026, Fault-tolerant quantum simulation of diatomic molecule–surface reactive scattering on fitted potential energy surfaces](https://arxiv.org/pdf/2612.11020v1)
+- [Cortes et al., 2026, Multi-Texture Hamiltonian Quantum Simulation](https://arxiv.org/pdf/2612.19634v1)
 
 ## 主表
 

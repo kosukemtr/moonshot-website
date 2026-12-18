@@ -1025,6 +1025,7 @@ REVIEW_NOTES = """<section id="comparisons">
         <p>破線の点は当初の報告、矢印の先は後続の比較です。時間比が1を下回ると古典側が短くなります。精度や計時条件の違いは各項目に記載しています。</p>
         <div data-reviews></div>
         <details><summary>時間比を直接比較できない例</summary>
+          <p>IBMのFloquet Ising実験の平均磁化について、<a href="https://github.com/zoeholmes/patchwork-propagation-benchmarks/blob/main/data/benchmark_results.csv">古典近似</a>では74量子ビット・27サイクルを105.86秒で計算し、0.3793を得ました。<a href="https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/236">量子実験の報告区間</a>は0.3621〜0.3685です。<a href="https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/270#issuecomment-7809625882">追試</a>でも差が指摘され、同精度での逆転は未確認です。</p>
           <p>祖沖之2.0と2.1の実験は1,900万件と7,000万件。100万件を対象とした<a href="https://arxiv.org/pdf/2304.11119v2#page=5">2023年の試算</a>と<a href="https://arxiv.org/pdf/2609.28657v3#page=8">2026年の試算</a>は別に収録し、元の点は維持しました。</p>
           <p>GoogleのXY実験は35量子ビットの動作時間と69量子ビットの試算で規模が異なるため、比を非表示にしました。<a href="https://arxiv.org/pdf/2612.04039v1#page=9">65量子ビットの相関の再現</a>は別の課題です。Sycamoreの<a href="https://arxiv.org/pdf/2406.18889v1#page=1">相関のあるサンプル</a>も比較から除外しました。</p>
           <a href="data/resource_estimates.tsv">全条件のTSV</a>
@@ -1035,6 +1036,7 @@ REVIEW_NOTES_EN = """<section id="comparisons">
         <p>Dashed markers show original reports. Arrows point to later comparisons. Below 1 the classical time is shorter. Check each entry for differences in accuracy and timing.</p>
         <div data-reviews></div>
         <details><summary>Cases without a direct comparison</summary>
+          <p>For IBM’s 74-qubit Floquet Ising circuit after 27 cycles, a <a href="https://github.com/zoeholmes/patchwork-propagation-benchmarks/blob/main/data/benchmark_results.csv">classical approximation</a> gave a mean magnetization of 0.3793 in 105.86 s. The <a href="https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/236">experimental interval</a> was 0.3621–0.3685. A <a href="https://github.com/quantum-advantage-tracker/quantum-advantage-tracker.github.io/issues/270#issuecomment-7809625882">replication</a> also found discrepancies. A reversal at matched accuracy remains unconfirmed.</p>
           <p>Zuchongzhi 2.0 and 2.1 used 19 and 70 million samples. The <a href="https://arxiv.org/pdf/2304.11119v2#page=5">2023</a> and <a href="https://arxiv.org/pdf/2609.28657v3#page=8">2026 estimates</a> for 1 million are separate records. We kept the original points.</p>
           <p>Google’s XY timing for 35 qubits and estimate for 69 qubits cannot form a comparable ratio. <a href="https://arxiv.org/pdf/2612.04039v1#page=9">Correlators on 65 qubits</a> address a different task. We also excluded the <a href="https://arxiv.org/pdf/2406.18889v1#page=1">correlated Sycamore samples</a>.</p>
           <a href="data/resource_estimates.tsv">All scenarios (TSV)</a>
